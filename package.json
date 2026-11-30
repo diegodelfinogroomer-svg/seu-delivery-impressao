@@ -1,0 +1,21 @@
+{
+  "name": "seu-delivery-impressao",
+  "productName": "Seu Delivery Impressão",
+  "version": "1.0.0",
+  "description": "Imprime sozinho os pedidos do Seu Delivery nas impressoras térmicas da loja",
+  "main": "src/main.js",
+  "author": "Seu Delivery",
+  "license": "UNLICENSED",
+  "scripts": { "start": "electron .", "dist": "electron-builder --win --publish never" },
+  "dependencies": { "electron-updater": "^6.3.9", "qrcode": "^1.5.4" },
+  "devDependencies": { "electron": "^33.2.1", "electron-builder": "^25.1.8" },
+  "build": {
+    "appId": "br.com.agendely.seudelivery.impressao",
+    "productName": "Seu Delivery Impressão",
+    "artifactName": "SeuDelivery-Impressao-Setup.${ext}",
+    "files": ["src/**/*", "package.json"],
+    "win": { "target": "nsis" },
+    "nsis": { "oneClick": true, "perMachine": false, "runAfterFinish": true, "createDesktopShortcut": true, "shortcutName": "Seu Delivery Impressão" },
+    "publish": [{ "provider": "github", "owner": "diegodelfinogroomer-svg", "repo": "seu-delivery-impressao", "releaseType": "release" }]
+  }
+}
