@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Seu Delivery Impressão</title>
+<style>
+body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:#f4f5f7;color:#1f2328}
+.cx{padding:16px}
+.card{background:#fff;border:1px solid #e6e8eb;border-radius:12px;padding:14px;margin-bottom:12px}
+h1{font-size:18px;margin:0 0 4px}
+.st{font-weight:700}.on{color:#0f7a3d}.off{color:#b42318}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input,select{width:100%;padding:9px;border:1px solid #d0d5dd;border-radius:8px;font:inherit;box-sizing:border-box}
+.cod{font-size:28px;letter-spacing:8px;text-align:center}
+button{border:0;border-radius:8px;background:#e4572e;color:#fff;font-weight:700;padding:10px 14px;cursor:pointer;font:inherit}
+.b2{background:#fff;color:#1f2328;border:1px solid #d0d5dd}
+.lin{display:flex;gap:8px;align-items:flex-end}.lin>*{flex:1}
+.erro{color:#b42318;font-size:13px;margin-top:8px}
+.aviso{background:#fff8e6;border-radius:8px;padding:8px 10px;font-size:13px;margin-top:8px}
+small{color:#667085}
+</style></head>
+<body><div class="cx" id="app">Carregando…</div>
+<script>
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NOMES = { cozinha: 'Via da cozinha', balcao: 'Via do balcão', motoboy: 'Via do motoboy' };
+let D;
+async function carregar() { D = await sd.estado(); desenhar(); }
+sd.aoMudar((d) => { if (!D) return; D.estado = d.estado; D.cfg = d.cfg; desenharTopo(); });
+
+function desenharTopo() {
+  const e = D.estado, el = document.getElementById('topo'); if (!el) return;
+  el.innerHTML = `<h1>${esc(D.cfg.loja || 'Seu Delivery Impressão')}</h1>
+    <div class="st ${e.conectado ? 'on' : 'off'}">${e.conectado ? '● Conectado: imprimindo os pedidos sozinho' : '○ Sem conexão com a loja'}</div>
+    <small>${e.ultimo ? 'Última verificação: ' + new Date(e.ultimo).toLocaleTimeString('pt-BR') : ''} • ${e.impressos} impressões desde que abriu • versão ${esc(D.versao)}</small>
+    ${D.cfg.modoTeste ? '<div class="aviso"><b>Modo de teste ligado:</b> as vias aparecem na tela e não vão para a impressora.</div>' : ''}
+    ${e.erro ? `<div class="erro">${esc(e.erro)}</div>` : ''}`;
+}
+
+function desenhar() {
+  if (!D.cfg.token) {
+    document.getElementById('app').innerHTML = `<div class="card"><h1>Conectar à sua loja</h1>
+      <p>No painel do Seu Delivery, abra <b>Impressão</b> → <b>Gerar código</b> e digite o código aqui.</p>
+      <label>Código de 6 números</label><input id="cod" class="cod" maxlength="6" inputmode="numeric" autofocus>
+      <label>Nome deste computador</label><input id="nome" value="Computador do balcão">
+      <button style="width:100%;margin-top:12px" id="ir">Conectar</button><div class="erro" id="err"></div></div>`;
+    document.getElementById('ir').onclick = async () => {
+      try { const loja = await sd.parear({ codigo: document.getElementById('cod').value.trim(), nome: document.getElementById('nome').value }); await carregar(); alert('Conectado à loja ' + loja + '!'); }
+      catch (e) { document.getElementById('err').textContent = e.message.replace(/^Error invoking remote method '\w+': (Error: )?/, ''); }
+    };
+    return;
+  }
+  const opcoes = (atual) => `<option value="" ${atual === '' ? 'selected' : ''}>Impressora padrão do Windows</option>` +
+    D.impressoras.map((p) => `<option value="${esc(p.nome)}" ${atual === p.nome ? 'selected' : ''}>${esc(p.nome)}${p.padrao ? ' (padrão)' : ''}</option>`).join('') +
+    `<option value="-" ${atual === '-' ? 'selected' : ''}>Não imprimir esta via aqui</option>`;
+  document.getElementById('app').innerHTML = `<div class="card" id="topo"></div>
+    <div class="card"><b>Em qual impressora sai cada via?</b>
+      ${['cozinha', 'balcao', 'motoboy'].map((v) => `<label>${NOMES[v]}</label><div class="lin"><select data-via="${v}">${opcoes(D.cfg.vias[v] ?? '')}</select>
+        <input type="number" min="1" max="3" value="${D.cfg.copias[v] || 1}" data-cop="${v}" style="flex:.25" title="Cópias"><button class="b2" style="flex:.35" data-teste="${v}">Testar</button></div>`).join('')}
+      <div class="aviso">Só tem uma impressora? Deixe as três vias nela: elas saem uma depois da outra.</div></div>
+    <div class="card"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="mt" style="width:auto" ${D.cfg.modoTeste ? 'checked' : ''}>Modo de teste (mostrar na tela em vez de imprimir)</label></div>
+    <div class="card"><small>O programa abre sozinho com o Windows e fica perto do relógio (ícone SD). Pode fechar esta janela: ele continua imprimindo.</small><br><br>
+      <button class="b2" id="desc">Desconectar da loja</button></div>`;
+  desenharTopo();
+  document.querySelectorAll('[data-via]').forEach((s) => s.onchange = () => sd.salvar({ vias: { [s.dataset.via]: s.value } }));
+  document.querySelectorAll('[data-cop]').forEach((s) => s.onchange = () => sd.salvar({ copias: { [s.dataset.cop]: Number(s.value) || 1 } }));
+  document.querySelectorAll('[data-teste]').forEach((b) => b.onclick = async () => { try { await sd.teste(b.dataset.teste); } catch (e) { alert(e.message.replace(/^Error invoking remote method '\w+': (Error: )?/, '')); } });
+  document.getElementById('mt').onchange = (e) => sd.salvar({ modoTeste: e.target.checked });
+  document.getElementById('desc').onclick = async () => { if (confirm('Desconectar este computador da loja? Ele para de imprimir.')) { await sd.desconectar(); carregar(); } };
+}
+carregar();
+</script></body></html>
