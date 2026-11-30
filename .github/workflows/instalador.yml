@@ -1,0 +1,20 @@
+# Gera o instalador .exe no Windows e publica na página de Releases.
+# Para lançar uma versão: mude "version" no package.json e crie uma tag v1.0.1 (ou rode manualmente em Actions).
+name: Instalador Windows
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install
+      - run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
