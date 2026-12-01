@@ -52,6 +52,8 @@ function desenhar() {
     D.impressoras.map((p) => `<option value="${esc(p.nome)}" ${atual === p.nome ? 'selected' : ''}>${esc(p.nome)}${p.padrao ? ' (padrão)' : ''}</option>`).join('') +
     `<option value="-" ${atual === '-' ? 'selected' : ''}>Não imprimir esta via aqui</option>`;
   document.getElementById('app').innerHTML = `<div class="card" id="topo"></div>
+    <div class="card"><div class="lin" style="align-items:center"><b style="flex:1">Impressoras encontradas neste computador: ${D.impressoras.length}</b><button class="b2" id="procurar" style="flex:none">Procurar de novo</button></div>
+      <small>${D.impressoras.map((p) => esc(p.nome) + (p.padrao ? ' (padrão)' : '')).join(' • ') || 'Nenhuma impressora instalada. Ligue a impressora no USB ou na rede, instale o driver dela no Windows e clique em Procurar de novo.'}</small></div>
     <div class="card"><b>Em qual impressora sai cada via?</b>
       ${['cozinha', 'balcao', 'motoboy'].map((v) => `<label>${NOMES[v]}</label><div class="lin"><select data-via="${v}">${opcoes(D.cfg.vias[v] ?? '')}</select>
         <input type="number" min="1" max="3" value="${D.cfg.copias[v] || 1}" data-cop="${v}" style="flex:.25" title="Cópias"><button class="b2" style="flex:.35" data-teste="${v}">Testar</button></div>`).join('')}
@@ -60,6 +62,13 @@ function desenhar() {
     <div class="card"><small>O programa abre sozinho com o Windows e fica perto do relógio (ícone SD). Pode fechar esta janela: ele continua imprimindo.</small><br><br>
       <button class="b2" id="desc">Desconectar da loja</button></div>`;
   desenharTopo();
+  document.getElementById('procurar').onclick = carregar;
+  // primeira vez: se o nome da impressora fala cozinha/balcão/motoboy, já escolhe sozinho
+  for (const v of ['cozinha', 'balcao', 'motoboy']) {
+    const alvo = { cozinha: /cozinha|kitchen/i, balcao: /balc[aã]o|caixa|counter/i, motoboy: /motoboy|entrega|expedi/i }[v];
+    const achou = D.impressoras.find((p) => alvo.test(p.nome));
+    if (achou && !D.cfg.vias[v]) { D.cfg.vias[v] = achou.nome; document.querySelector(`[data-via="${v}"]`).value = achou.nome; sd.salvar({ vias: { [v]: achou.nome } }); }
+  }
   document.querySelectorAll('[data-via]').forEach((s) => s.onchange = () => sd.salvar({ vias: { [s.dataset.via]: s.value } }));
   document.querySelectorAll('[data-cop]').forEach((s) => s.onchange = () => sd.salvar({ copias: { [s.dataset.cop]: Number(s.value) || 1 } }));
   document.querySelectorAll('[data-teste]').forEach((b) => b.onclick = async () => { try { await sd.teste(b.dataset.teste); } catch (e) { alert(e.message.replace(/^Error invoking remote method '\w+': (Error: )?/, '')); } });
