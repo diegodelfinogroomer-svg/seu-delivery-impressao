@@ -96,11 +96,10 @@ function abrirJanela() {
   janela.on('closed', () => { janela = null; });
 }
 
-function iconeBandeja() {
-  // ícone simples desenhado em código (quadrado na cor do Seu Delivery)
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect rx="7" width="32" height="32" fill="${estado.conectado ? '#e4572e' : '#888'}"/><text x="16" y="22" font-size="16" font-family="Arial" font-weight="bold" fill="#fff" text-anchor="middle">SD</text></svg>`;
-  return nativeImage.createFromDataURL('data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64'));
-}
+// ícone em PNG (o Windows não mostra SVG na bandeja)
+const ICO_ON = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAFSUlEQVR4XsVXXWwUVRT+7r0zOzO73d1SKEiJBCTERJDGVIyAgBAjhKQRMFBjfCEBfxKMRo3RBF4UEx/kQRP/jU8+FTWoPGDUYCUiMdZYJEAAJSk1CJTabtnd2Zm595pzZ7c/221RoPAlTWabe+93zne+c2YuAwC9aZNge/bI91tgr5/fvEMqvSph8eXFSCnGwGnN1UJrKM/iPIjUQcHZgb2nunY90YmwwskqD39svvOBabZ43hF8bS6UKCkNdrWsVdAAHM6QsQVKUu3vDeXuee2/f2u4ae1fm5uXJW12kDPGckEUAkxca+ZjgtBQgJaZhGUrrXUh1MtntXf9yM481Fxvu3pvxhYrB0IZMCBxnRKvCQ0EWVskcqHsCH22nluufLLRtVYOBFE42eQE4iAu4iRurjVrzQVSMcbEZGY+EsRFnMRtJS2xtBgpsOvluP8G7ksN4ublVrvhoISJ25rQ7bSKcQzLo0GNPfRnisrA+HD1qOUMzDoy/tB/xoC4rXFTJ2IZQvlFQEZ0IsAFmLDAEo55NpaKQsh83/AxVEraS2sTTry2EnQN1A6AcehSEaJ+Krxl62A1Npmt6nIO0YWzCM+cgMoPQMsI1rQmpDdvNLGYjMMIKihC9V9CcPooop7TYAkXEKKmGmMDKJMn5i9Cw7NvwJo5e0zchR/2oe+tF2muQDTORGbTUzWFVMU8ih1fYOCT3VBByahXXZKxAZBcQiD72HOGXOUHUTz8NWTfBYiGGfDuWQ2ezpYJqQQRdFAye4KTv8Hv7DCquC0rIBpnIbX2UfDGJlx6fbupYjVGB0CmkxF4Kg2raQ6gFIoH96H31a1gqbSR0p41F+KW2WC2A10qQJP0nJvsguOd6P/wFRMor5+KqS+8CeeOu+G13I/kfeuQ/+6zOHgph+KoetOR0Ti075t607PTvATZrTvgLVkLq2kuovM98H/5PjZaFZiThJgyHTzTANn7N3KfvgtdNqB713Jz3sQlIImYgPbzyLW/jYbtr8GaOQf1W16OTZjPITjWicEvP0bpWOeI9qy0njLGpM5gXgrRuW6g5ANeCqJ+GrjjGlVHooYHFJibRPHQflw83w3v3jWw59wO+7YFEA3T4S5ehcTCxbjwUhvCM8dprI7WgX6XM2WOB5SNp8MStJRgFrXvsBnGnQPM9eAf/Rn+kcPg6XowMKQffhyZR54G9+rgLliM4MSvo0tBbUimDEtQuT4kN2wDsxNGqbD7lGltRiqM8EBVAMy0FmwPU7btRNjzJ4KjhxH1noMOA7BUZihbVSyMII+nI7McsLosrBm3oq51C9IbthlyVSoif2BvPA+qJmMNBeJOcJqXIrmiFcAzMTkNkvLIjc6fRenIT+AksSGOPyFSa9qQXL0xnn7l0pBv/nlnJ8Luk+DJuit5QMcbZYSBj3bBbVkJe95CU3sil/29CE52YfDzDyAHLgGWbUynC5fjfWVS2X/RdEFw6gjy37Qbr9QiJ7CetkU13xaqcNlkzZJ1cYZ0eBSZERzPeZJTxs+kxFAnaEBJo5rOD5ogyU/V7q9gXBPyumxcL2OqIF5Pbz4vFZuYDGfKJaFpZlRgmiJWg/xgzqhqvYnbsAJVnlbmzVYeOkRcfRgpY9XIw6wdnnjjwaKv1Ym/gMnh4+6PMcE7fyIQN6dLw1XuvyYQJ3HzQiQPuYJRQUfPyMmFIk7i5ozprzIJwbUmS98YEBdxEjePfPHeRT/qyCYsmy4Nkx2CuZgkLJs4ifumX804XRDpjtYXygeh9f5G17YdwfiVjP9/YC6ngnE6mziIiziHLqc383r+Lxq8kSPQzhDlAAAAAElFTkSuQmCC';
+const ICO_OFF = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAEcklEQVR4XsVXO0grWRj+ZzIzGU0iPoOFCCLiA1QEC3EJ63OxCdqksLCV7ddGWbBZsHE7i4tgYydaKFt4i5U1XHYLH6gg2ii+wEdAxUd0MomZ5ftvTjYmEy/c9fGBzGDO+b/v///vnDNHIiIKBAKO2dnZp8HBQdXr9f5qWVa7oig+0zTjkiTJGPO9sCwrrmmaHIvFvkiS9FcoFPptcnIyKjgl8TI0NNTl8Xh+URSlxzAMisViJEnS9/I+g2VZpCgK6bqOuJ/v7u5+Hx8f/xPczDA8PPyDpmlfZFmWDMOIEpHj/2aeDlSCiJ50XVfj8bhlmqZvbGzsb2l0dDQ/Go3OO53OHw3DMCVJ0l4l7SywLMvUdV2LRCJBVVX7ZNM0f3a5XCCPvjU5AA5wgRPcMJjfMAyUx/GWmafBkeD0y5qmtcZiMfm1e/4SwAVOcKMFWGrvmPxXgBPcykuZY1C6OCwp/AnYjRFIH5sOcCvZUkfgp6cnqOQnIMsyORwOXtN4B/Db4+PjszCYi99VVeWxQKroVNgKSJSHPB4PNTY2UkFBAc8B0dXVFZ2envJ7PB6n/Px86urqSpJAUDQapfv7ezo5OaFQKMRCIMhORIYAQV5eXk79/f1UVFSUUaSNjQ2amZnhgBDQ2dlpW8hIJELr6+u0uLjIOyuqly4iQwAGQG1PTw+TI9Pt7W26vb2lvLw8qquro9zc3CQhMkZwzDk+Pqbd3V0WVVNTw5VrbW3l5/T0tK3IDAEoa05ODpWUlLCYzc1Nmpqa4n0cpfR6vSwMvYU/hAkh4ODggObn51mo2+2mgYEBqqiooNraWm7l6uoqiweHQMZJh0AI/PDwwMGrqqqot7eXGhoaWBQ8sLOzY3tQaZrG5C6Xi25ubmhpaSm5Eqqrq5PGfdGEIEXvMDkQCFBxcTH5/f6kCQ8PDykYDHK2dksULUGGTqeTLi8v2ZB4h6FRwdTsAVsPYMLW1hYHqK+vp9LSUiorK+PsUE6UdWJigs7OzuzWNgtD+0AI4wHwCcjRulQjZt0HIGJ/f5/29vaSpuvo6KDu7m72Q2VlJR0dHT0rKwILU4bDYWpvb0/uA+fn59xaiHpRgPh46Ovr4zUMEdfX1xwY5hRAm9JbgOxgssLCQvL5fNTW1sbDQby2tpZBbtsCsbvBfE1NTcnywZxi94MRURmYDoJFmVtaWqi5uZmJBLCM5+bm6OLigiv3TQ8gKwxaWFjgtSx6D3Lsbij78vIyv4MYlcEnXOqZgD0DqwD7wsrKCu+caGk6OSCNjIz8d7KkQJQYqsV+jgBYnmKfF5tWasb4H8aJMwJzUSk78qwtANDvVFOxWkniTABhJAS2O4wwFn4QgrIh6yoQitOPW7sDRXgjHdmyToWc+Fr9EIAbn0UQ8e4CwAlufJL9oyhK/D0rAS5wghuH0R+6ruP59bPnfYALCnOjBZ/C4XAQNxZcGt6aP3ExUcEJ7g+/msm4IOKOFg6HfyKiz263W1UU5VWNmThfZMQGB7jAmbycfuT1/F+nkbAJxdIZoAAAAABJRU5ErkJggg==';
+function iconeBandeja() { return nativeImage.createFromDataURL(estado.conectado ? ICO_ON : ICO_OFF); }
 function atualizarBandeja() {
   if (!bandeja) return;
   bandeja.setToolTip(`Seu Delivery Impressão — ${cfg.token ? (estado.conectado ? 'conectado' : 'sem conexão') : 'não conectado à loja'}`);
@@ -146,12 +145,14 @@ app.on('window-all-closed', (e) => e.preventDefault?.());
 app.whenReady().then(() => {
   app.setAppUserModelId('br.com.agendely.seudelivery.impressao');
   lerCfg();
-  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, args: ['--oculto'] }); // abre junto com o Windows
+  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, path: process.execPath, args: ['--oculto'], name: 'Seu Delivery Impressão' }); // abre junto com o Windows
   bandeja = new Tray(iconeBandeja());
   bandeja.on('click', abrirJanela);
   atualizarBandeja();
   if (!process.argv.includes('--oculto') || !cfg.token) abrirJanela();
-  setInterval(() => { rodada(); bandeja?.setImage(iconeBandeja()); }, 4000);
+  else avisar('Seu Delivery Impressão', 'Ligado e imprimindo os pedidos. Fica ao lado do relógio.');
+  let ultIco = null;
+  setInterval(() => { rodada(); if (ultIco !== estado.conectado) { ultIco = estado.conectado; bandeja?.setImage(iconeBandeja()); } }, 4000);
   rodada();
   if (app.isPackaged) { autoUpdater.checkForUpdatesAndNotify().catch(() => {}); setInterval(() => autoUpdater.checkForUpdatesAndNotify().catch(() => {}), 6 * 3600 * 1000); }
 });
