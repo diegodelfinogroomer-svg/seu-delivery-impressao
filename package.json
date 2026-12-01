@@ -1,7 +1,7 @@
 {
   "name": "seu-delivery-impressao",
   "productName": "Seu Delivery Impressão",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Imprime sozinho os pedidos do Seu Delivery nas impressoras térmicas da loja",
   "main": "src/main.js",
   "author": "Seu Delivery",
