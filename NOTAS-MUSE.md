@@ -68,3 +68,12 @@ O que foi feito (sem push e sem nada rodado no Supabase nesta fase):
 ## 2026-12-05 — Ticket da mesa mostra "MESA" (rótulo)
 - O pedido da mesa agora entra na fila de impressão com via='cozinha' e tipo_entrega='mesa' (db/44 no seu-delivery, a aplicar no Supabase). O ticket já imprimia certo sem mudança aqui (numero '#MESA 1', sem preços na via cozinha).
 - Mudança em src/via.js (1 linha): o cabeçalho do ticket mostra 'MESA' quando tipo_entrega='mesa' — antes cairia em 'RETIRADA'. Só vale na próxima atualização do programa no PC (build/instalador); delivery e balcão não mudam.
+
+## 2026-12-05 — Versão 1.0.3 (instalador Windows)
+- Versão 1.0.2 → 1.0.3 em package.json para distinguir o instalador novo. Conteúdo: o rótulo 'MESA' no cabeçalho do ticket da mesa (src/via.js, commit 46e3f129). Instalador gerado com `npm run dist` (electron-builder, NSIS, SeuDelivery-Impressao-Setup.exe).
+
+## 2026-12-05 — Instalador 1.0.3 gerado (build Linux)
+- `npm run dist` gerou `dist/SeuDelivery-Impressao-Setup.exe` (93.739.968 bytes, ~89 MB, NSIS oneClick), versão 1.0.3, `latest.yml` com sha512. Verificado dentro do instalador: app-64.7z → app.asar com package.json 1.0.3 e src/via.js com o ternário `'mesa' ? 'MESA' : 'RETIRADA'`.
+- O build no Linux precisou de dois contornos (VM sem wine32; instalar wine32:i386 é impossível aqui porque as libs amd64 são builds "+hatch2" sem versão i386 correspondente, ex. libzstd1): (1) no cache do electron-builder (`~/.cache/electron-builder/winCodeSign/winCodeSign-2.6.0/`), rcedit-ia32.exe foi trocado pelo rcedit-x64.exe (backup em rcedit-ia32.exe.bak) para o rcedit rodar sob wine64; (2) `.build-bin/wine` (shim no PATH só durante o build): o electron-builder roda o instalador NSIS de 32 bits sob wine só para gerar o desinstalador — o shim extrai com 7z o desinstalador embutido no instalador (é o mesmo arquivo que a execução escreveria) e sai com 0; o resto repassa para o wine real. Sem esses dois, o build falha ("wine is required" / "wine32 is missing").
+- Reinstalar por cima NÃO perde o pareamento nem o banco local: config.json (token, impressoras, vias) e banco-local.db ficam em app.getPath('userData') (%APPDATA%), fora da pasta de instalação — o instalador só troca os arquivos do programa.
+- Nada enviado ao GitHub e nenhuma release publicada (dist com --publish never). Para publicar depois: `npm run dist -- --publish always` ou subir o .exe + latest.yml na release do GitHub.
