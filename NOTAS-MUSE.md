@@ -64,3 +64,7 @@ O que foi feito (sem push e sem nada rodado no Supabase nesta fase):
   electron-builder, instalador NSIS, auto-updater via GitHub releases).
 - Servidor: `diegodelfinogroomer-svg/seu-delivery`, Vercel `dlusouza`,
   projeto `seu-delivery` em `delivery.agendely.com.br`.
+
+## 2026-12-05 — Ticket da mesa mostra "MESA" (rótulo)
+- O pedido da mesa agora entra na fila de impressão com via='cozinha' e tipo_entrega='mesa' (db/44 no seu-delivery, a aplicar no Supabase). O ticket já imprimia certo sem mudança aqui (numero '#MESA 1', sem preços na via cozinha).
+- Mudança em src/via.js (1 linha): o cabeçalho do ticket mostra 'MESA' quando tipo_entrega='mesa' — antes cairia em 'RETIRADA'. Só vale na próxima atualização do programa no PC (build/instalador); delivery e balcão não mudam.

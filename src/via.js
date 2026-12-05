@@ -43,7 +43,7 @@ async function montarVia(via, p) {
     img{width:40mm;height:40mm}
   </style></head><body>
     <div class="c"><div class="t">${esc(p.loja?.nome)}</div><div class="tag">VIA ${TITULO[via]}</div>
-      <div class="n">#${p.numero}</div><div>${data} • ${p.tipo_entrega === 'entrega' ? 'ENTREGA' : 'RETIRADA'}</div></div><hr>
+      <div class="n">#${p.numero}</div><div>${data} • ${p.tipo_entrega === 'entrega' ? 'ENTREGA' : p.tipo_entrega === 'mesa' ? 'MESA' : 'RETIRADA'}</div></div><hr>
     ${via !== 'cozinha' ? `<div><b>${esc(p.cliente_nome)}</b> • ${esc(p.cliente_telefone)}</div><div class="${via === 'motoboy' ? 'big' : ''}">${esc(endereco(p))}</div>${p.cpf_mascarado ? `<div>CPF ${esc(p.cpf_mascarado)}</div>` : ''}${p.maior_18 ? '<div class="tag">+18 CONFERIR DOCUMENTO</div>' : ''}<hr>` : `<div><b>${esc(p.cliente_nome)}</b></div><hr>`}
     ${via === 'motoboy' ? '' : itens}
     ${p.observacao ? `<hr><div class="obs" style="padding:0">OBS DO PEDIDO: ${esc(p.observacao)}</div>` : ''}
