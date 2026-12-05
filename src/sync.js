@@ -9,7 +9,7 @@
 // Nada aqui derruba o processo: qualquer erro de rede ou do servidor retorna
 // { ok: false, erro } e o que não subiu fica pendente para a próxima tentativa.
 
-const API_SYNC = process.env.SD_SYNC_API || 'https://delivery.agendely.com.br/api/sync';
+const API_SYNC = process.env.SD_SYNC_API || 'https://delivery.agendely.com.br/api/impressora'; // sincronização vive em /api/impressora desde 04/12/2026 (limite de 12 funções do Vercel Hobby)
 
 async function chamar(apiBase, token, corpo) {
   const r = await fetch(apiBase, {

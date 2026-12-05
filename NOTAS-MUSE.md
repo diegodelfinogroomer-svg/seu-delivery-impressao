@@ -33,15 +33,19 @@ O que foi feito (sem push e sem nada rodado no Supabase nesta fase):
   `banco-estado` (estatísticas + última sincronização). A impressão não mudou.
 
 ### seu-delivery (servidor)
-- `api/sync.js` (novo) — POST /api/sync, autenticado por header X-Dispositivo
+- `api/sync.js` (novo, depois removido) — POST /api/sync, autenticado por header X-Dispositivo
   (mesmo token do /api/impressora). Ações: `puxar` (rpc sync_puxar),
   `empurrar_venda` (rpc pdv_vender), `empurrar_caixa` (rpc caixa_abrir),
   `empurrar_movimento` (rpc caixa_movimento). O cabeçalho do arquivo documenta
   as funções SQL que faltam criar.
+- 04/12/2026 — `api/sync.js` REMOVIDO e as 4 ações de sincronização movidas para
+  `api/impressora.js` (o endpoint /api/sync não existe mais): o deploy do Vercel
+  (plano Hobby, limite de 12 Serverless Functions) falhou com 13 funções. O
+  programa chama /api/impressora para sincronizar (ver `src/sync.js`).
 
 ## O que falta (fase seguinte)
 1. Criar no Supabase (projeto seu-delivery) as funções SQL documentadas no topo
-   de `api/sync.js`: `sync_loja_do_token(p_token_hash text) returns uuid` e
+   de `api/impressora.js` (seu-delivery): `sync_loja_do_token(p_token_hash text) returns uuid` e
    `sync_puxar(p_token_hash text, p_desde timestamptz) returns jsonb`.
    Sem elas, o `puxar` e o `empurrar_venda` devolvem erro claro ("falta criar
    a função...") em vez de sincronizar.
