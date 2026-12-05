@@ -1,15 +1,18 @@
+
 // Seu Delivery Impressão — fica na bandeja do Windows e imprime os pedidos sozinho
 const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, safeStorage, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { autoUpdater } = require('electron-updater');
 const { montarVia } = require('./via');
+const { criarBanco } = require('./banco');
+const { sincronizar } = require('./sync');
 
 const API = process.env.SD_API || 'https://delivery.agendely.com.br/api/impressora';
 const VIAS = ['cozinha', 'balcao', 'motoboy'];
 const ARQ = () => path.join(app.getPath('userData'), 'config.json');
 
-let janela = null, oculta = null, bandeja = null, cfg = {}, estado = { conectado: false, ultimo: null, erro: null, impressos: 0 }, rodando = false;
+let janela = null, oculta = null, bandeja = null, cfg = {}, estado = { conectado: false, ultimo: null, erro: null, impressos: 0, sync: null }, rodando = false, bancoLocal = null;
 
 // ---------- configuração (o token fica criptografado pelo Windows) ----------
 function lerCfg() {
@@ -74,6 +77,16 @@ async function rodada() {
         avisar('Problema na impressão', estado.erro);
       }
     }
+    // ---------- banco local: sobe o que nasceu no PC e desce o que mudou ----------
+    // Não trava a impressão: qualquer erro fica só registrado em estado.sync.
+    if (bancoLocal) {
+      try {
+        const r = await sincronizar({ banco: bancoLocal, token: cfg.token });
+        estado.sync = { ok: r.ok, enviadas: r.enviadas || 0, recebidas: r.recebidas || 0, erro: r.erro || null, ultimo: new Date().toISOString() };
+      } catch (e) {
+        estado.sync = { ok: false, enviadas: 0, recebidas: 0, erro: e.message, ultimo: new Date().toISOString() };
+      }
+    }
   } catch (e) {
     estado = { ...estado, conectado: false, erro: e.message };
     if (e.status === 401) { avisar('Computador desconectado', 'Conecte de novo com um código gerado no painel.'); cfg.token = null; salvarCfg(); }
@@ -114,6 +127,10 @@ function atualizarBandeja() {
 
 // ---------- comunicação com a tela ----------
 ipcMain.handle('estado', async () => ({ estado, cfg: { ...cfg, token: !!cfg.token }, impressoras: await impressorasWindows(), versao: app.getVersion() }));
+ipcMain.handle('banco-estado', async () => {
+  if (!bancoLocal) return { disponivel: false, sync: estado.sync || null };
+  return { disponivel: true, ...bancoLocal.estatisticas(), sync: estado.sync || null };
+});
 ipcMain.handle('parear', async (_e, { codigo, nome }) => {
   const r = await chamar({ acao: 'parear', codigo, nome });
   cfg.token = r.token; cfg.loja = r.loja; salvarCfg(); rodada();
@@ -142,9 +159,15 @@ ipcMain.handle('desconectar', async () => { cfg.token = null; cfg.loja = null; s
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', abrirJanela);
 app.on('window-all-closed', (e) => e.preventDefault?.());
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   app.setAppUserModelId('br.com.agendely.seudelivery.impressao');
   lerCfg();
+  // Banco local no PC (SQLite): se falhar, o programa continua só imprimindo.
+  try {
+    bancoLocal = await criarBanco(path.join(app.getPath('userData'), 'banco-local.db'));
+  } catch (e) {
+    console.error('Banco local indisponível:', e.message);
+  }
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, path: process.execPath, args: ['--oculto'], name: 'Seu Delivery Impressão' }); // abre junto com o Windows
   bandeja = new Tray(iconeBandeja());
   bandeja.on('click', abrirJanela);
