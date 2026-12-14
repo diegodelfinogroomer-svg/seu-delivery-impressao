@@ -1,6 +1,6 @@
 
 // Seu Delivery Impressão — fica na bandeja do Windows e imprime os pedidos sozinho
-const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, safeStorage, Notification } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, safeStorage, Notification, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { autoUpdater } = require('electron-updater');
@@ -158,6 +158,53 @@ ipcMain.handle('desconectar', async () => { cfg.token = null; cfg.loja = null; s
 
 // ---------- início ----------
 if (!app.requestSingleInstanceLock()) app.quit();
+// A Fazenda recusa cliente automático: devolve "Request Rejected" até para o fetch do Node
+// saindo do PC da loja. Então buscamos com o Chromium do próprio programa — primeiro
+// net.fetch (pilha de rede do Chrome) e, se ainda recusar, uma janela escondida de verdade.
+const CAB_NAVEGADOR = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+  'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8',
+  'Upgrade-Insecure-Requests': '1',
+  'sec-ch-ua': '"Chromium";v="131", "Not_A Brand";v="24"',
+  'sec-ch-ua-mobile': '?0',
+  'sec-ch-ua-platform': '"Windows"',
+  'Sec-Fetch-Dest': 'document',
+  'Sec-Fetch-Mode': 'navigate',
+  'Sec-Fetch-Site': 'none',
+  'Sec-Fetch-User': '?1',
+};
+const recusada = (h) => !h || /requested URL was rejected|Request Rejected/i.test(h);
+
+function pelaJanelaEscondida(endereco) {
+  return new Promise((resolve) => {
+    let janela = null, pronto = false;
+    const terminar = async (ok) => {
+      if (pronto) return; pronto = true;
+      let html = '';
+      try { html = await janela.webContents.executeJavaScript('document.documentElement.outerHTML'); } catch { /* fica vazio */ }
+      try { janela.destroy(); } catch { /* já foi */ }
+      resolve({ ok: ok && !recusada(html), status: 200, html });
+    };
+    try {
+      janela = new BrowserWindow({ show: false, webPreferences: { nodeIntegration: false, contextIsolation: true } });
+      janela.webContents.once('did-finish-load', () => setTimeout(() => terminar(true), 500));
+      janela.webContents.once('did-fail-load', () => terminar(false));
+      setTimeout(() => terminar(false), 25000);
+      janela.loadURL(endereco).catch(() => terminar(false));
+    } catch { resolve({ ok: false, status: 0, html: '' }); }
+  });
+}
+
+async function buscarComoNavegador(endereco) {
+  try {
+    const r = await net.fetch(endereco, { headers: CAB_NAVEGADOR, redirect: 'follow' });
+    const html = await r.text();
+    if (r.ok && !recusada(html)) return { ok: true, status: r.status, html };
+  } catch { /* tenta a janela escondida */ }
+  return pelaJanelaEscondida(endereco);
+}
+
 app.on('second-instance', abrirJanela);
 app.on('window-all-closed', (e) => e.preventDefault?.());
 app.whenReady().then(async () => {
@@ -171,7 +218,7 @@ app.whenReady().then(async () => {
   }
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, path: process.execPath, args: ['--oculto'], name: 'Seu Delivery Impressão' }); // abre junto com o Windows
   // Ponte para o PDV ler a nota do mercado pela internet da loja (a Fazenda recusa servidor).
-  try { criarPonte(); } catch (e) { console.error('Ponte da nota indisponível:', e.message); }
+  try { criarPonte(undefined, buscarComoNavegador); } catch (e) { console.error('Ponte da nota indisponível:', e.message); }
   bandeja = new Tray(iconeBandeja());
   bandeja.on('click', abrirJanela);
   atualizarBandeja();

@@ -60,7 +60,26 @@ const base = `http://127.0.0.1:${porta}`;
   const jan2 = await fetchReal(`${base}/ler?url=${encodeURIComponent(alvo)}`);
   assert.match(await jan2.text(), /"ok":false/);
 
+  // Quem busca pode ser trocado (no programa é o Chromium do Electron)
   servidor.close();
+  const porta2 = porta + 1;
+  let pedidoNavegador = null;
+  const servidor2 = criarPonte(porta2, async (url) => { pedidoNavegador = url; return { ok: true, status: 200, html: '\x3chtml\x3eVIA CHROMIUM\x3c/html\x3e' }; });
+  await new Promise((ok) => servidor2.on('listening', ok));
+  const viaChrome = await fetchReal(`http://127.0.0.1:${porta2}/ler?url=${encodeURIComponent(alvo)}`);
+  const pag = await viaChrome.text();
+  assert.match(pag, /VIA CHROMIUM/, 'tem de usar o buscador passado pelo programa');
+  assert.equal(pedidoNavegador, alvo);
+
+  // Recusa do firewall não pode virar "nota lida"
+  const servidor3 = criarPonte(porta2 + 1, async () => ({ ok: true, status: 200, html: '\x3chtml\x3eRequest Rejected\x3c/html\x3e' }));
+  await new Promise((ok) => servidor3.on('listening', ok));
+  const recusado = await fetchReal(`http://127.0.0.1:${porta2 + 1}/ler?url=${encodeURIComponent(alvo)}`);
+  const pagR = await recusado.text();
+  assert.match(pagR, /"ok":false/);
+  assert.match(pagR, /firewall da Fazenda/);
+  servidor2.close(); servidor3.close();
+
   global.fetch = fetchReal;
-  console.log('OK ponte da nota (fetch e janelinha)');
+  console.log('OK ponte da nota (fetch, janelinha e Chromium)');
 })().catch((e) => { servidor.close(); console.error('FALHOU:', e.message); process.exit(1); });

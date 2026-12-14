@@ -30,7 +30,13 @@ function liberarOrigem(req, res) {
   return true;
 }
 
-function criarPonte(porta = PORTA) {
+// `buscar` existe para o programa usar o Chromium do Electron (a Fazenda recusa o fetch
+// comum do Node, mesmo saindo do PC da loja: devolve a página "Request Rejected").
+function criarPonte(porta = PORTA, buscar = null) {
+  const pegar = buscar || (async (endereco) => {
+    const r = await fetch(endereco, { headers: CABECALHOS, redirect: 'follow', signal: AbortSignal.timeout(15000) });
+    return { ok: r.ok, status: r.status, html: await r.text() };
+  });
   const servidor = http.createServer(async (req, res) => {
     const origemOk = liberarOrigem(req, res);
     if (req.method === 'OPTIONS') return res.writeHead(origemOk ? 204 : 403).end();
@@ -62,10 +68,10 @@ function criarPonte(porta = PORTA) {
 </script></body>`);
       if (!permitido(endereco)) return volta({ ok: false, erro: 'endereço não permitido' });
       try {
-        const r = await fetch(endereco, { headers: CABECALHOS, redirect: 'follow', signal: AbortSignal.timeout(15000) });
-        const html = await r.text();
-        if (!r.ok || !html) return volta({ ok: false, erro: 'a Fazenda respondeu ' + r.status });
-        return volta({ ok: true, html });
+        const r = await pegar(endereco);
+        if (!r.ok || !r.html) return volta({ ok: false, erro: 'a Fazenda respondeu ' + r.status });
+        if (/requested URL was rejected|Request Rejected/i.test(r.html)) return volta({ ok: false, erro: 'o firewall da Fazenda recusou a consulta' });
+        return volta({ ok: true, html: r.html });
       } catch (e) {
         return volta({ ok: false, erro: 'a Fazenda não respondeu: ' + (e && e.message ? e.message : e) });
       }
@@ -73,11 +79,10 @@ function criarPonte(porta = PORTA) {
     if (caminho !== '/nota') return res.writeHead(404).end('não existe');
     if (!permitido(endereco)) return res.writeHead(400).end('endereço não permitido');
     try {
-      const r = await fetch(endereco, { headers: CABECALHOS, redirect: 'follow', signal: AbortSignal.timeout(15000) });
-      const html = await r.text();
-      if (!r.ok || !html) return res.writeHead(502).end('a Fazenda respondeu ' + r.status);
+      const r = await pegar(endereco);
+      if (!r.ok || !r.html) return res.writeHead(502).end('a Fazenda respondeu ' + r.status);
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-      return res.end(html);
+      return res.end(r.html);
     } catch (e) {
       return res.writeHead(502).end('a Fazenda não respondeu: ' + (e && e.message ? e.message : e));
     }
