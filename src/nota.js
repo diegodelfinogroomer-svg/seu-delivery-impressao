@@ -34,7 +34,6 @@ function criarPonte(porta = PORTA) {
   const servidor = http.createServer(async (req, res) => {
     const origemOk = liberarOrigem(req, res);
     if (req.method === 'OPTIONS') return res.writeHead(origemOk ? 204 : 403).end();
-    if (!origemOk) return res.writeHead(403).end('origem não autorizada');
     if (req.method !== 'GET') return res.writeHead(405).end('só GET');
     let caminho = '/';
     let endereco = '';
@@ -43,9 +42,33 @@ function criarPonte(porta = PORTA) {
       caminho = u.pathname;
       endereco = u.searchParams.get('url') || '';
     } catch { /* caminho fica '/' */ }
+    // /ler é aberto como janela pelo navegador: navegação não manda Origin.
+    // O resultado só é entregue ao site do Seu Delivery (postMessage com destino fixo).
+    if (!origemOk && caminho !== '/ler') return res.writeHead(403).end('origem não autorizada');
     if (caminho === '/ping') {
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       return res.end(JSON.stringify({ programa: 'seu-delivery-impressao' }));
+    }
+    // Janelinha: o PDV abre este endereço numa janela (o Chrome não deixa a página https
+    // falar com 127.0.0.1 por fetch). Buscamos a nota e devolvemos por postMessage.
+    if (caminho === '/ler') {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      const volta = (dados) => res.end(`<!doctype html><meta charset="utf-8"><title>Lendo a nota</title>
+<body style="font:16px system-ui;padding:24px;color:#111">Lendo a nota do mercado…
+<script>
+  var dados = ${JSON.stringify(dados).replace(/</g, '\\u003c')};
+  try { window.opener && window.opener.postMessage({ sdNota: dados }, ${JSON.stringify(ORIGENS[0])}); } catch (e) {}
+  setTimeout(function () { window.close(); }, 200);
+</script></body>`);
+      if (!permitido(endereco)) return volta({ ok: false, erro: 'endereço não permitido' });
+      try {
+        const r = await fetch(endereco, { headers: CABECALHOS, redirect: 'follow', signal: AbortSignal.timeout(15000) });
+        const html = await r.text();
+        if (!r.ok || !html) return volta({ ok: false, erro: 'a Fazenda respondeu ' + r.status });
+        return volta({ ok: true, html });
+      } catch (e) {
+        return volta({ ok: false, erro: 'a Fazenda não respondeu: ' + (e && e.message ? e.message : e) });
+      }
     }
     if (caminho !== '/nota') return res.writeHead(404).end('não existe');
     if (!permitido(endereco)) return res.writeHead(400).end('endereço não permitido');

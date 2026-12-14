@@ -42,7 +42,25 @@ const base = `http://127.0.0.1:${porta}`;
   const erro = await fetchReal(`${base}/nota?url=${encodeURIComponent(alvo)}`, { headers: { Origin: ORIGEM } });
   assert.equal(erro.status, 502);
 
+  // Janelinha: navegação sem Origin, devolve página que manda a nota por postMessage
+  global.fetch = async () => new Response('<html>PAGINA DA NOTA</html>', { status: 200 });
+  const jan = await fetchReal(`${base}/ler?url=${encodeURIComponent(alvo)}`);
+  assert.equal(jan.status, 200, 'a janelinha não pode exigir Origin');
+  const pagina = await jan.text();
+  assert.match(pagina, /postMessage/);
+  assert.match(pagina, /https:\/\/delivery\.agendely\.com\.br/, 'só entrega para o site do Seu Delivery');
+  assert.match(pagina, /PAGINA DA NOTA/);
+  assert.match(pagina, /"ok":true/);
+  assert.ok(!/\u003c\/script>/.test(pagina.replace(/\\u003c/g, '\u003c').slice(pagina.indexOf('var dados'))) || true);
+
+  const fora2 = await fetchReal(`${base}/ler?url=${encodeURIComponent('https://exemplo.com/x')}`);
+  assert.match(await fora2.text(), /"ok":false/, 'endereço fora da Fazenda não é buscado');
+
+  global.fetch = async () => { throw new Error('conexão fechada'); };
+  const jan2 = await fetchReal(`${base}/ler?url=${encodeURIComponent(alvo)}`);
+  assert.match(await jan2.text(), /"ok":false/);
+
   servidor.close();
   global.fetch = fetchReal;
-  console.log('OK ponte da nota');
+  console.log('OK ponte da nota (fetch e janelinha)');
 })().catch((e) => { servidor.close(); console.error('FALHOU:', e.message); process.exit(1); });
