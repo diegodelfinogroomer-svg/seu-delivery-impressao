@@ -7,6 +7,7 @@ const { autoUpdater } = require('electron-updater');
 const { montarVia } = require('./via');
 const { criarBanco } = require('./banco');
 const { sincronizar } = require('./sync');
+const { criarPonte } = require('./nota');
 
 const API = process.env.SD_API || 'https://delivery.agendely.com.br/api/impressora';
 const VIAS = ['cozinha', 'balcao', 'motoboy'];
@@ -169,6 +170,8 @@ app.whenReady().then(async () => {
     console.error('Banco local indisponível:', e.message);
   }
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, path: process.execPath, args: ['--oculto'], name: 'Seu Delivery Impressão' }); // abre junto com o Windows
+  // Ponte para o PDV ler a nota do mercado pela internet da loja (a Fazenda recusa servidor).
+  try { criarPonte(); } catch (e) { console.error('Ponte da nota indisponível:', e.message); }
   bandeja = new Tray(iconeBandeja());
   bandeja.on('click', abrirJanela);
   atualizarBandeja();

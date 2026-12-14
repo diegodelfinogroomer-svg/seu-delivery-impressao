@@ -2,12 +2,12 @@
 {
   "name": "seu-delivery-impressao",
   "productName": "Seu Delivery Impressão",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Imprime sozinho os pedidos do Seu Delivery nas impressoras térmicas da loja",
   "main": "src/main.js",
   "author": "Seu Delivery",
   "license": "UNLICENSED",
-  "scripts": { "start": "electron .", "dist": "electron-builder --win --publish never", "test:banco": "node src/banco.test.js" },
+  "scripts": { "start": "electron .", "dist": "electron-builder --win --publish never", "test:banco": "node src/banco.test.js", "test:nota": "node src/nota.test.js" },
   "dependencies": { "electron-updater": "^6.3.9", "qrcode": "^1.5.4", "sql.js": "^1.12.0" },
   "devDependencies": { "electron": "^33.2.1", "electron-builder": "^25.1.8" },
   "build": {
