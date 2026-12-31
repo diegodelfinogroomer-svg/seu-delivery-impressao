@@ -1,6 +1,6 @@
 
 // Seu Delivery Impressão — fica na bandeja do Windows e imprime os pedidos sozinho
-const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, safeStorage, Notification, net } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, safeStorage, Notification, net, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { autoUpdater } = require('electron-updater');
@@ -8,12 +8,16 @@ const { montarVia } = require('./via');
 const { criarBanco } = require('./banco');
 const { sincronizar } = require('./sync');
 const { criarPonte } = require('./nota');
+const { criarAviso, proximaPergunta, TEMPOS } = require('./aviso');
 
 const API = process.env.SD_API || 'https://delivery.agendely.com.br/api/impressora';
 const VIAS = ['cozinha', 'balcao', 'motoboy'];
 const ARQ = () => path.join(app.getPath('userData'), 'config.json');
 
 let janela = null, oculta = null, bandeja = null, cfg = {}, estado = { conectado: false, ultimo: null, erro: null, impressos: 0, sync: null }, rodando = false, bancoLocal = null;
+let relogio = null, deNovo = false, erros = 0, ultimaSync = 0;
+// 31/12/2026: o banco avisa quando há pedido; o programa só pergunta de vez em quando, por segurança.
+const aviso = criarAviso({ aoAvisar: () => rodada('aviso'), aoMudar: (v) => { if (!v && !rodando) agenda(); } });
 
 // ---------- configuração (o token fica criptografado pelo Windows) ----------
 function lerCfg() {
@@ -59,12 +63,17 @@ async function imprimir(html, impressora, copias = 1) {
   w.destroy();
 }
 
-async function rodada() {
-  if (rodando || !cfg.token) return;
-  rodando = true;
+function agenda(trabalhou = false) { clearTimeout(relogio); relogio = setTimeout(() => rodada('relogio'), proximaPergunta({ confia: aviso.confia(), trabalhou, erros })); }
+
+async function rodada(motivo) {
+  if (rodando) { deNovo = true; return; } // chegou aviso no meio: busca outra vez ao terminar
+  if (!cfg.token) { aviso.desconfia(); return; } // parear chama a rodada de novo
+  rodando = true; clearTimeout(relogio); let trabalhou = false;
   try {
     const nomes = (await impressorasWindows()).map((p) => p.nome);
-    const r = await chamar({ acao: 'fila', impressoras: nomes });
+    const r = await chamar({ acao: 'fila', impressoras: nomes, aviso: (aviso.vaiTestar(), true) });
+    erros = 0; aviso.usa(r.aviso); trabalhou = !!(r.trabalhos || []).length;
+    if (trabalhou && motivo === 'relogio' && aviso.confia()) aviso.desconfia(); // havia pedido e o aviso não veio
     estado = { ...estado, conectado: true, erro: null, ultimo: new Date().toISOString(), loja_id: r.loja_id };
     for (const job of r.trabalhos || []) {
       const destino = cfg.vias[job.via] ?? '';
@@ -80,22 +89,32 @@ async function rodada() {
     }
     // ---------- banco local: sobe o que nasceu no PC e desce o que mudou ----------
     // Não trava a impressão: qualquer erro fica só registrado em estado.sync.
-    if (bancoLocal) {
+    if (bancoLocal && precisaSincronizar()) {
+      ultimaSync = Date.now();
       try {
-        const r = await sincronizar({ banco: bancoLocal, token: cfg.token });
+        const r = await sincronizar({ banco: bancoLocal, token: cfg.token, apiBase: API });
         estado.sync = { ok: r.ok, enviadas: r.enviadas || 0, recebidas: r.recebidas || 0, erro: r.erro || null, ultimo: new Date().toISOString() };
       } catch (e) {
         estado.sync = { ok: false, enviadas: 0, recebidas: 0, erro: e.message, ultimo: new Date().toISOString() };
       }
     }
   } catch (e) {
-    estado = { ...estado, conectado: false, erro: e.message };
+    erros++; estado = { ...estado, conectado: false, erro: e.message };
     if (e.status === 401) { avisar('Computador desconectado', 'Conecte de novo com um código gerado no painel.'); cfg.token = null; salvarCfg(); }
   } finally {
     rodando = false;
-    atualizarTela();
+    atualizarTela(); atualizarIcone();
+    if (cfg.token) { if (deNovo && !erros) { deNovo = false; setTimeout(() => rodada('aviso'), 200); } else { deNovo = false; agenda(trabalhou); } }
   }
 }
+
+// o que nasceu no PC sobe na próxima rodada; o que mudou no site desce a cada 30 minutos
+function precisaSincronizar() {
+  if (Date.now() - ultimaSync >= TEMPOS.sincronizar) return true;
+  try { const e = bancoLocal.estatisticas(); return e.vendasPendentes + e.caixasPendentes + e.movimentosPendentes > 0; } catch { return false; }
+}
+let ultIco = null;
+function atualizarIcone() { if (ultIco !== estado.conectado) { ultIco = estado.conectado; bandeja?.setImage(iconeBandeja()); } }
 
 function avisar(titulo, corpo) { try { new Notification({ title: titulo, body: corpo }).show(); } catch {} }
 function atualizarTela() { janela?.webContents.send('estado', { estado, cfg: { ...cfg, token: !!cfg.token } }); atualizarBandeja(); }
@@ -224,8 +243,7 @@ app.whenReady().then(async () => {
   atualizarBandeja();
   if (!process.argv.includes('--oculto') || !cfg.token) abrirJanela();
   else avisar('Seu Delivery Impressão', 'Ligado e imprimindo os pedidos. Fica ao lado do relógio.');
-  let ultIco = null;
-  setInterval(() => { rodada(); if (ultIco !== estado.conectado) { ultIco = estado.conectado; bandeja?.setImage(iconeBandeja()); } }, 4000);
   rodada();
+  powerMonitor.on('resume', () => { aviso.desconfia(); setTimeout(() => rodada('aviso'), 5000); }); // voltou da suspensão
   if (app.isPackaged) { autoUpdater.checkForUpdatesAndNotify().catch(() => {}); setInterval(() => autoUpdater.checkForUpdatesAndNotify().catch(() => {}), 6 * 3600 * 1000); }
 });

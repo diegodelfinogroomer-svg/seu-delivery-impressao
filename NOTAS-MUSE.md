@@ -86,3 +86,8 @@ O que foi feito (sem push e sem nada rodado no Supabase nesta fase):
 - Descoberta no teste ao vivo: a Fazenda recusa o fetch do Node mesmo saindo do PC da loja — devolveu "Request Rejected" (firewall F5) para a 1.0.5. Não é bloqueio de IP: é o cliente. O Chrome do Dix abre a mesma nota normalmente.
 - Agora `buscarComoNavegador` (src/main.js) usa `net.fetch` do Electron (pilha de rede do Chromium, com cabeçalhos sec-ch-ua/sec-fetch) e, se ainda vier recusa, carrega a nota numa `BrowserWindow` escondida e lê o `outerHTML`. `src/nota.js` recebe esse buscador por parâmetro e trata recusa do firewall como erro, nunca como nota lida.
 - Teste: `node src/nota.test.js` cobre buscador trocado e recusa do firewall.
+
+## 2026-12-31 — Versão 1.0.7: ouve o aviso do banco e quase não pergunta ao site
+- Precisa da db/74 e do site novo (repo seu-delivery); sem eles funciona perguntando a cada 15 s.
+- `src/aviso.js` (Realtime, só confia depois de receber um aviso de teste) e `src/main.js` (5 min com aviso, 15 s sem, 3 s enquanto há pedido, até 60 s com o site fora; sincroniza a cada 30 min).
+- Testes: `node src/aviso.test.js` e `node src/main.test.js`. Falta ver num Windows de verdade.
